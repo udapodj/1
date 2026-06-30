@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { nanoid } from 'nanoid';
-import { addToDebt, emptyDebt, remainingDebt, sumDebt } from '../lib/calculations';
+import { addToDebt, emptyDebt, normalizeDebt, remainingDebt, sumDebt } from '../lib/calculations';
 import { loadSheetId, loadState, saveSheetId, saveState } from '../lib/storage';
 import { PRAYER_ORDER } from '../lib/constants';
 import type { AppState, LogEntry, PartialPrayerDebt, SyncStatus } from '../types/prayer';
@@ -34,7 +34,7 @@ function createInitialState(
     version: 1,
     createdAt: now,
     updatedAt: now,
-    initialDebt,
+    initialDebt: normalizeDebt(initialDebt),
     completed: emptyDebt(),
     log: [],
     setup,
@@ -60,8 +60,13 @@ export function PrayerStoreProvider({ children }: { children: ReactNode }) {
   }, [persist]);
 
   const loadFromCloud = useCallback((cloudState: AppState, id: string) => {
-    setState(cloudState);
-    saveState(cloudState);
+    const normalized = {
+      ...cloudState,
+      initialDebt: normalizeDebt(cloudState.initialDebt),
+      completed: normalizeDebt(cloudState.completed),
+    };
+    setState(normalized);
+    saveState(normalized);
     setSheetIdState(id);
     saveSheetId(id);
   }, []);

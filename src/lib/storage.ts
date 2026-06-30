@@ -1,3 +1,4 @@
+import { normalizeAppState } from './calculations';
 import { STORAGE_KEY, SHEET_ID_KEY } from './constants';
 import type { AppState } from '../types/prayer';
 
@@ -5,7 +6,7 @@ export function loadState(): AppState | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
-    return JSON.parse(raw) as AppState;
+    return normalizeAppState(JSON.parse(raw));
   } catch {
     return null;
   }

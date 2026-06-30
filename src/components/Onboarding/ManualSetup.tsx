@@ -1,3 +1,4 @@
+import { safeInt } from '../../lib/calculations';
 import type { PrayerDebt } from '../../types/prayer';
 import { PRAYER_LABELS, PRAYER_ORDER } from '../../lib/constants';
 
@@ -22,8 +23,8 @@ export function ManualSetup({ debt, onChange }: ManualSetupProps) {
             id={`manual-${prayer}`}
             type="number"
             min={0}
-            value={debt[prayer] || ''}
-            onChange={(e) => onChange({ ...debt, [prayer]: Math.max(0, parseInt(e.target.value) || 0) })}
+            value={safeInt(debt[prayer]) || ''}
+            onChange={(e) => onChange({ ...debt, [prayer]: safeInt(e.target.value) })}
             className="w-24 rounded-lg border border-sand-200 bg-white px-3 py-2 text-right focus:border-sage-500 focus:outline-none focus:ring-2 focus:ring-sage-500/20"
           />
         </div>

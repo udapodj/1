@@ -1,4 +1,5 @@
-import { estimateFromPeriods } from '../../lib/calculations';
+import { useState } from 'react';
+import { daysBetween, estimateFromPeriods } from '../../lib/calculations';
 import type { PrayerDebt } from '../../types/prayer';
 
 export interface PeriodSetupData {
@@ -14,6 +15,7 @@ interface PeriodSetupProps {
 }
 
 export function PeriodSetup({ data, onChange, onEstimate }: PeriodSetupProps) {
+  const [periodError, setPeriodError] = useState('');
   const updatePeriod = (index: number, field: 'from' | 'to', value: string) => {
     const periods = [...data.missedPeriods];
     periods[index] = { ...periods[index], [field]: value };
@@ -35,6 +37,14 @@ export function PeriodSetup({ data, onChange, onEstimate }: PeriodSetupProps) {
   };
 
   const handleEstimate = () => {
+    const validPeriods = data.missedPeriods.filter(
+      (p) => p.from && p.to && daysBetween(p.from, p.to) > 0,
+    );
+    if (validPeriods.length === 0) {
+      setPeriodError('Renseigne au moins une période avec une date de début et de fin valides.');
+      return;
+    }
+    setPeriodError('');
     const debt = estimateFromPeriods(data.missedPeriods, data.fajrIshaWeight);
     onEstimate(debt);
   };
@@ -117,6 +127,7 @@ export function PeriodSetup({ data, onChange, onEstimate }: PeriodSetupProps) {
       >
         Calculer l&apos;estimation
       </button>
+      {periodError && <p className="text-sm text-red-600">{periodError}</p>}
     </div>
   );
 }

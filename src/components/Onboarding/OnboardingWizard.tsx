@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { emptyDebt, sumDebt } from '../../lib/calculations';
+import { emptyDebt, normalizeDebt, sumDebt } from '../../lib/calculations';
 import { createSheet } from '../../lib/cloudApi';
 import { usePrayerStore } from '../../hooks/usePrayerStore';
 import type { PrayerDebt } from '../../types/prayer';
@@ -31,7 +31,7 @@ export function OnboardingWizard() {
     setLoading(true);
     setError('');
     try {
-      const state = initState(debt, setupMeta ? {
+      const state = initState(normalizeDebt(debt), setupMeta ? {
         accountabilityDate: setupMeta.accountabilityDate,
         missedPeriods: setupMeta.missedPeriods,
       } : undefined);

@@ -1,3 +1,4 @@
+import { normalizeAppState } from './calculations';
 import type { AppState } from '../types/prayer';
 
 const API_URL = import.meta.env.VITE_API_URL ?? '';
@@ -32,7 +33,10 @@ export async function fetchSheet(id: string): Promise<AppState> {
   const res = await fetch(`${apiBase()}/api/sheets/${id}`);
   if (res.status === 404) throw new Error('Ce lien n\'existe pas ou a été supprimé');
   if (!res.ok) throw new Error('Impossible de charger le suivi');
-  return res.json();
+  const raw = await res.json();
+  const state = normalizeAppState(raw);
+  if (!state) throw new Error('Données de suivi invalides');
+  return state;
 }
 
 export async function updateSheet(id: string, state: AppState): Promise<void> {

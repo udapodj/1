@@ -1,18 +1,47 @@
 import { EMPTY_DEBT, PRAYER_ORDER } from './constants';
 import type { AppState, PrayerDebt, PrayerName } from '../types/prayer';
 
+export function safeInt(value: unknown): number {
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
+}
+
 export function emptyDebt(): PrayerDebt {
   return { ...EMPTY_DEBT };
 }
 
-export function sumDebt(debt: PrayerDebt): number {
-  return PRAYER_ORDER.reduce((sum, p) => sum + debt[p], 0);
+export function normalizeDebt(debt: Partial<PrayerDebt> | undefined | null): PrayerDebt {
+  const result = emptyDebt();
+  if (!debt) return result;
+  for (const prayer of PRAYER_ORDER) {
+    result[prayer] = safeInt(debt[prayer]);
+  }
+  return result;
+}
+
+export function normalizeAppState(raw: unknown): AppState | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const s = raw as AppState;
+  if (!s.initialDebt || !s.completed) return null;
+  return {
+    ...s,
+    version: 1,
+    initialDebt: normalizeDebt(s.initialDebt),
+    completed: normalizeDebt(s.completed),
+    log: Array.isArray(s.log) ? s.log : [],
+  };
+}
+
+export function sumDebt(debt: PrayerDebt | Partial<PrayerDebt>): number {
+  return PRAYER_ORDER.reduce((sum, p) => sum + safeInt(debt[p]), 0);
 }
 
 export function remainingDebt(state: AppState): PrayerDebt {
+  const initial = normalizeDebt(state.initialDebt);
+  const completed = normalizeDebt(state.completed);
   const result = emptyDebt();
   for (const prayer of PRAYER_ORDER) {
-    result[prayer] = Math.max(0, state.initialDebt[prayer] - state.completed[prayer]);
+    result[prayer] = Math.max(0, initial[prayer] - completed[prayer]);
   }
   return result;
 }
@@ -25,8 +54,10 @@ export function progressPercent(state: AppState): number {
 }
 
 export function daysBetween(from: string, to: string): number {
-  const start = new Date(from);
-  const end = new Date(to);
+  if (!from || !to) return 0;
+  const start = new Date(`${from}T00:00:00`);
+  const end = new Date(`${to}T00:00:00`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return 0;
   const diff = end.getTime() - start.getTime();
   return Math.max(0, Math.floor(diff / (1000 * 60 * 60 * 24)) + 1);
 }
@@ -35,11 +66,14 @@ export function estimateFromPeriods(
   missedPeriods: Array<{ from: string; to: string }>,
   fajrIshaWeight = 0,
 ): PrayerDebt {
-  const totalDays = missedPeriods.reduce((sum, p) => sum + daysBetween(p.from, p.to), 0);
+  const validPeriods = missedPeriods.filter(
+    (p) => p.from && p.to && daysBetween(p.from, p.to) > 0,
+  );
+  const totalDays = validPeriods.reduce((sum, p) => sum + daysBetween(p.from, p.to), 0);
   const totalPrayers = totalDays * 5;
   const result = emptyDebt();
 
-  if (totalPrayers === 0) return result;
+  if (totalPrayers <= 0) return result;
 
   if (fajrIshaWeight <= 0) {
     const each = Math.floor(totalPrayers / 5);
@@ -52,13 +86,15 @@ export function estimateFromPeriods(
 
   const weight = Math.min(100, Math.max(0, fajrIshaWeight)) / 100;
   const fajrIshaShare = Math.round(totalPrayers * weight * 0.5);
-  const otherShare = Math.floor((totalPrayers - fajrIshaShare * 2) / 3);
+  const remaining = Math.max(0, totalPrayers - fajrIshaShare * 2);
+  const otherShare = Math.floor(remaining / 3);
+  const otherRemainder = remaining % 3;
 
   result.fajr = fajrIshaShare;
   result.isha = fajrIshaShare;
-  result.dhuhr = otherShare;
-  result.asr = otherShare;
-  result.maghrib = totalPrayers - result.fajr - result.isha - result.dhuhr - result.asr;
+  result.dhuhr = otherShare + (otherRemainder > 0 ? 1 : 0);
+  result.asr = otherShare + (otherRemainder > 1 ? 1 : 0);
+  result.maghrib = otherShare + (otherRemainder > 2 ? 1 : 0);
 
   return result;
 }
@@ -70,10 +106,10 @@ export function formatPrayerCounts(prayers: Partial<PrayerDebt>): string {
 }
 
 export function addToDebt(base: PrayerDebt, delta: Partial<PrayerDebt>): PrayerDebt {
-  const result = { ...base };
+  const result = normalizeDebt(base);
   for (const prayer of PRAYER_ORDER) {
     if (delta[prayer]) {
-      result[prayer] += delta[prayer]!;
+      result[prayer] += safeInt(delta[prayer]);
     }
   }
   return result;
